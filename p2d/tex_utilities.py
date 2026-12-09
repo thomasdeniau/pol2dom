@@ -70,6 +70,19 @@ def tex2pdf(tex_file):
 
     tex_pdf = os.path.join(tex_dir, tex_name + '.pdf')
 
+def export_image(problem_name, image, tex_dir):
+    filename, source = image
+    output = os.path.join('images', problem_name + '-' + filename)
+    if filename.lower().endswith('.eps'):
+        # Convert to a vector PDF before pdfLaTeX looks up the image.
+        output += '.pdf'
+        target = os.path.join(tex_dir, output)
+        subprocess.run(['epstopdf', '--outfile=' + target, source], check=True)
+    else:
+        shutil.copyfile(source, os.path.join(tex_dir, output))
+    return output
+
+
 # Returns a string containing the tex of the statement (only what shall go
 # inside \begin{document} \end{document}).
 # The samples (.in/.out) and the images are copied in tex_dir/samples and
@@ -127,15 +140,17 @@ def generate_statement_tex(problem, tex_dir):
         statement_template = statement_template.replace(
             '??%s??' % placeholder, str(replacements_statement[placeholder]))
 
+    notes = problem['statement'].get('notes', '').strip()
+    if notes:
+        statement_template += '\n\\section*{Note}\n%s\n' % escape_special_chars(notes)
+
     for image in problem['statement']['images']:
         # Giving a name depending on the problem name to the image to avoid
         # collisions with images of other statements/solutions.
-        image_unique_name = os.path.join(
-            'images', problem['name'] + '-' + image[0])
-        statement_template = statement_template.replace(
-            '{' + image[0] + '}', 
-            '{' + image_unique_name + '}')
-        shutil.copyfile(image[1], os.path.join(tex_dir, image_unique_name))
+        image_unique_name = export_image(problem['name'], image, tex_dir)
+        for filename in (image[0], image[0].replace('_', r'\_')):
+            statement_template = statement_template.replace(
+                '{' + filename + '}', '{' + image_unique_name + '}')
 
     return statement_template
 
@@ -162,10 +177,11 @@ def generate_solution_tex(problem, tex_dir):
     for image in problem['statement']['images']:
         # Giving a name depending on the problem name to the image to avoid
         # collisions with images of other statements/solutions.
-        image_unique_name = os.path.join(
-            'images', problem['name'] + '-' + image[0])
+        image_unique_name = export_image(problem['name'], image, tex_dir)
         solution_template = solution_template.replace(image[0], image_unique_name)
-        shutil.copyfile(image[1], os.path.join(tex_dir, image_unique_name))
+        escaped_filename = image[0].replace('_', r'\_')
+        if escaped_filename != image[0]:
+            solution_template = solution_template.replace(escaped_filename, image_unique_name)
 
     return solution_template
 

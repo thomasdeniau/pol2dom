@@ -65,6 +65,7 @@ statement:
         in: string
         out: string
         explanation: string
+    notes: string
     tutorial: string
 
 tests: []
@@ -122,7 +123,9 @@ def parse_problem_from_polygon(polygon):
         for section in ['legend', 'input', 'output', 'interaction', 'tutorial']:
             content = statement_json[section]
             problem['statement'][section] = content if content is not None else ''
-        explanations = parse_samples_explanations(statement_json['notes'])
+        notes = statement_json.get('notes') or ''
+        explanations = parse_samples_explanations(notes)
+        problem['statement']['notes'] = '' if explanations else notes
 
         sample_id = 1
         samples = []
@@ -139,7 +142,7 @@ def parse_problem_from_polygon(polygon):
     # Detecting images
     problem['statement']['images'] = []
     statement_path = pol_path('statements', 'english')
-    image_extensions = ['.jpg', '.gif', '.png', '.jpeg', '.pdf', '.svg']
+    image_extensions = ['.jpg', '.gif', '.png', '.jpeg', '.pdf', '.svg', '.eps']
     for f in os.listdir(statement_path):
         if any([f.lower().endswith(ext) for ext in image_extensions]):
             problem['statement']['images'].append(
