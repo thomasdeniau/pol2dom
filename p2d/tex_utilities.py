@@ -113,6 +113,14 @@ def generate_statement_tex(problem, tex_dir):
         logging.error('No samples found.')
         exit(1)
 
+    if problem['name'] == 'connect-the-dots':
+        samples_tex = (
+            '\\begingroup\n'
+            '\\let\\sample\\wideoutputsample\n'
+            + samples_tex
+            + '\\endgroup\n'
+        )
+
     with open(os.path.join(RESOURCES_PATH, 'statement_template.tex')) as f:
         statement_template = f.read()
     

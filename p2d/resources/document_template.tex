@@ -192,15 +192,28 @@
 \newlength\smallsamplewidth
 \setlength\smallsamplewidth{8.08cm}
 
-\newcommand\smallsample[1]{
+\newcommand\smallsample[1]{%
+\twocolumnsample{#1}{\smallsamplewidth}{\smallsamplewidth}%
+}
+
+\newlength\samplecontentwidth
+\newcommand\wideoutputsample[1]{%
+\begingroup
+% The table adds two pads per column and a rule at each column boundary.
+\setlength\samplecontentwidth{\dimexpr\linewidth-4\tabcolsep-3\arrayrulewidth\relax}%
+\twocolumnsample{#1}{0.30\samplecontentwidth}{0.70\samplecontentwidth}%
+\endgroup
+}
+
+\newcommand\twocolumnsample[3]{
 \stepcounter{samplescnt}%
 \begin{tabular}{| c | c |}
     \hline
     \textbf{Sample input \arabic{samplescnt}} & \textbf{Sample output \arabic{samplescnt}} \\
     \hline
-    \printfile{\smallsamplewidth}{#1.in}
+    \printfile{#2}{#1.in}
     &
-    \printfile{\smallsamplewidth}{#1.out}
+    \printfile{#3}{#1.out}
     \\
     \hline
 \end{tabular}%
