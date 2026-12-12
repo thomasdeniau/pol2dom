@@ -113,6 +113,13 @@ def manage_download(config, polygon_dir, problem):
                  '\'%s\'.' % os.path.join(polygon_dir))
     problem['polygon_version'] = latest_package[0]
 
+# Name of the directory of the DOMjudge package of a problem. It must not
+# contain hyphens (verifyproblem checks that), and the contest prefix
+# 'swerc-2026-' of Polygon short names is dropped.
+def package_dirname(name):
+    return name.removeprefix('swerc-2026-').replace('-', '')
+
+
 # Transforms the Polygon package contained in polygon_dir (already extracted)
 # into an equivalent DOMjudge package in domjudge_dir. In domjudge_dir the
 # package is contained extracted, but also a zip of the package itself is

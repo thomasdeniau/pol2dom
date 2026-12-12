@@ -138,7 +138,8 @@ def p2d(args):
             p2d_utils.manage_convert(
                 config,
                 os.path.join(contest_dir, 'polygon', problem['name']),
-                os.path.join(contest_dir, 'domjudge', problem['name']),
+                os.path.join(contest_dir, 'domjudge',
+                             p2d_utils.package_dirname(problem['name'])),
                 os.path.join(contest_dir, 'tex'),
                 problem)
             p2d_utils.save_config_yaml(config, contest_dir)
@@ -148,7 +149,8 @@ def p2d(args):
                 problem['domjudge_server_version'] = -1
             p2d_utils.manage_domjudge(
                 config, os.path.join(
-                    contest_dir, 'domjudge', problem['name']), problem)
+                    contest_dir, 'domjudge',
+                    p2d_utils.package_dirname(problem['name'])), problem)
             p2d_utils.save_config_yaml(config, contest_dir)
 
         p2d_utils.Pol2DomLoggingFormatter.INDENT -= 1

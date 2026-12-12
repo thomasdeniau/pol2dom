@@ -87,6 +87,9 @@ checker:
 interactor:
     source: string or None
 
+validators: [] (input validators, testlib C++ sources)
+    source: string
+
 solutions: []
     source: string
     result: string
@@ -205,6 +208,16 @@ def parse_problem_from_polygon(polygon):
     if not checker_name.endswith('.cpp') and not checker_name.endswith('.cc'):
         logging.error('Only C++ checkers (using testlib) are supported.')
         exit(1)
+
+    # Input validators
+    problem['validators'] = []
+    validators_tag = problem_xml.find('assets').find('validators')
+    if validators_tag is None:
+        validators_tag = problem_xml.find('.//validators')
+    if validators_tag is not None:
+        for validator in validators_tag.findall('validator'):
+            problem['validators'].append(
+                {'source': pol_path(validator.find('source').attrib['path'])})
 
     # Interactor
     problem['interactor'] = None
