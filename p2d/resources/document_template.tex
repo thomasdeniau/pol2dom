@@ -7,7 +7,9 @@
 \usepackage[T1]{fontenc}    
 \usepackage[utf8]{inputenc}
 \usepackage{verbatim}
-\usepackage{enumitem}
+% plasTeX (problem2html) has no enumitem support; skip it there.
+\ifx\ifplastex\undefined\newif\ifplastex\fi
+\ifplastex\else\usepackage{enumitem}\fi
 \usepackage{layout}
 \usepackage{fancyhdr}
 \usepackage{ifthen}
@@ -34,7 +36,7 @@
 }
 
 %%%%%%%%%%%%%%%%%%% GLOBAL SPACING CONFIGURATION %%%%%%%%%%%%%%%%%%%%
-\setlist{leftmargin=2em,topsep=0.5em}
+\ifplastex\else\setlist{leftmargin=2em,topsep=0.5em}\fi
 \setlength{\parindent}{0em}
 \setlength{\parskip}{0.5em}
 \raggedbottom
@@ -269,9 +271,38 @@
 \cs_generate_variant:Nn \sdaau_captureshell:Nn { Ne }
 \ExplSyntaxOff
 
+% Sets \linelengthin and \linelengthout to the longest line of #1.in / #1.out.
+% With a Lua-based TeX (LuaLaTeX) we read the files from Lua, which needs no
+% shell escape (problemtools only allows restricted shell escape, where `cat`
+% is refused). Other engines fall back to the shell commands above.
+\ifdefined\directlua
+\newcommand\samplelinelengths[1]{%
+    \directlua{
+        local function maxlen(name)
+            local m = 0
+            local f = io.open(name, "r")
+            if f then
+                for l in f:lines() do
+                    l = l:gsub("\string\r$", "")
+                    m = math.max(m, utf8.len(l) or string.len(l))
+                end
+                f:close()
+            end
+            return m
+        end
+        token.set_macro("linelengthin", tostring(maxlen("\luaescapestring{#1}.in")))
+        token.set_macro("linelengthout", tostring(maxlen("\luaescapestring{#1}.out")))
+    }%
+}
+\else
+\newcommand\samplelinelengths[1]{%
+    \captureshell*[\linelengthin]{cat #1.in | wc -L}%
+    \captureshell*[\linelengthout]{cat #1.out | wc -L}%
+}
+\fi
+
 \newcommand\sample[1]{
-    \captureshell*[\linelengthin]{cat #1.in | wc -L}
-    \captureshell*[\linelengthout]{cat #1.out | wc -L}
+    \samplelinelengths{#1}
     \ifnum \linelengthin>40
         \bigsample{#1}
     \else
