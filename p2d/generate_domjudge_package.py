@@ -236,6 +236,7 @@ def generate_domjudge_package(problem, domjudge, tex_dir, params):
     problem_yaml_data['name'] = problem['title']
     problem_yaml_data['uuid'] = problem_uuid(params['contest_name'], problem['name'])
     problem_yaml_data['license'] = 'cc by-sa'  # SWERC statements are CC BY-SA 4.0
+    problem_yaml_data['source'] = params['contest_name']  # required with a license
     problem_yaml_data['limits'] = {'memory': problem['memorylimit']}
     output_limit = output_limit_for(problem['tests'])
     if output_limit is not None:
