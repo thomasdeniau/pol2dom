@@ -11,6 +11,7 @@ import yaml
 import zipfile
 import logging
 import math
+import uuid
 
 from p2d._version import __version__
 from p2d import tex_utilities
@@ -194,6 +195,17 @@ def copy_statement_source(problem, tex_dir, statement_dir):
 #             - problemname-solution.{tex,pdf}
 #   params is a dictionary with keys contest_name, hide_balloon, 
 #   hide_tlml, header_image.
+# problem.yaml's uuid must identify a problem for good, so derive it from the
+# contest and problem names instead of generating a random one: regenerating
+# the package then gives the same uuid. (Fixed namespace, do not change.)
+PROBLEM_UUID_NAMESPACE = uuid.UUID('3d8e6dc0-dc12-4ca0-a280-e27a7b83d245')
+
+
+def problem_uuid(contest_name, problem_name):
+    return str(uuid.uuid5(PROBLEM_UUID_NAMESPACE,
+                          '%s/%s' % (contest_name, problem_name)))
+
+
 # The default output limit is 8 MiB. When some answer file is large, raise it
 # (in MiB, to a multiple of 8) so that correct solutions are not cut off and
 # the answer files stay well below the limit. None means keep the default.
@@ -222,6 +234,8 @@ def generate_domjudge_package(problem, domjudge, tex_dir, params):
     with open(ini_file, 'w', encoding='utf-8') as f:
         f.writelines(map(lambda s: s + '\n', ini_content))
     problem_yaml_data['name'] = problem['title']
+    problem_yaml_data['uuid'] = problem_uuid(params['contest_name'], problem['name'])
+    problem_yaml_data['license'] = 'cc by-sa'  # SWERC statements are CC BY-SA 4.0
     problem_yaml_data['limits'] = {'memory': problem['memorylimit']}
     output_limit = output_limit_for(problem['tests'])
     if output_limit is not None:
