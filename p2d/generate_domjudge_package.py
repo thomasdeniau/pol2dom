@@ -10,6 +10,7 @@ import xml.etree.ElementTree
 import yaml
 import zipfile
 import logging
+import math
 
 from p2d._version import __version__
 from p2d import tex_utilities
@@ -193,6 +194,17 @@ def copy_statement_source(problem, tex_dir, statement_dir):
 #             - problemname-solution.{tex,pdf}
 #   params is a dictionary with keys contest_name, hide_balloon, 
 #   hide_tlml, header_image.
+# The default output limit is 8 MiB. When some answer file is large, raise it
+# (in MiB, to a multiple of 8) so that correct solutions are not cut off and
+# the answer files stay well below the limit. None means keep the default.
+def output_limit_for(tests):
+    largest = max((os.path.getsize(test['out']) for test in tests), default=0)
+    largest_mib = largest / 2**20
+    if largest_mib <= 4:
+        return None
+    return 8 * math.ceil(2.5 * largest_mib / 8)
+
+
 def generate_domjudge_package(problem, domjudge, tex_dir, params):
     logging.debug('Creating the DOMjudge package directory \'%s\'.' % domjudge)
 
@@ -209,7 +221,11 @@ def generate_domjudge_package(problem, domjudge, tex_dir, params):
     ]
     with open(ini_file, 'w', encoding='utf-8') as f:
         f.writelines(map(lambda s: s + '\n', ini_content))
+    problem_yaml_data['name'] = problem['title']
     problem_yaml_data['limits'] = {'memory': problem['memorylimit']}
+    output_limit = output_limit_for(problem['tests'])
+    if output_limit is not None:
+        problem_yaml_data['limits']['output'] = output_limit
 
     # Statement
     tex_utilities.generate_statement_pdf(problem, tex_dir, params)
@@ -243,12 +259,13 @@ def generate_domjudge_package(problem, domjudge, tex_dir, params):
     # Checker or interactor.
     if problem['interactor'] is not None:
         problem_yaml_data['validation'] = 'custom interactive'
-        pathlib.Path(domjudge, 'output_validators').mkdir()
+        validator_dir = os.path.join(domjudge, 'output_validators', 'interactor')
+        pathlib.Path(validator_dir).mkdir(parents=True)
         shutil.copyfile(os.path.join(RESOURCES_PATH, 'testlib.h'),
-                        os.path.join(domjudge, 'output_validators', 'testlib.h'))
+                        os.path.join(validator_dir, 'testlib.h'))
         shutil.copyfile(
                 problem['interactor']['source'],
-                os.path.join(domjudge, 'output_validators', 'interactor.cpp'))
+                os.path.join(validator_dir, 'interactor.cpp'))
     elif problem['checker']['name'] is not None:
         checker_name = problem['checker']['name']
         logging.debug('Standard checker \'%s\'.' % checker_name)
@@ -265,13 +282,14 @@ def generate_domjudge_package(problem, domjudge, tex_dir, params):
     else:
         logging.debug('Custom checker.')
         problem_yaml_data['validation'] = 'custom'
-        pathlib.Path(domjudge, 'output_validators').mkdir()
+        validator_dir = os.path.join(domjudge, 'output_validators', 'checker')
+        pathlib.Path(validator_dir).mkdir(parents=True)
         shutil.copyfile(
                 os.path.join(RESOURCES_PATH, 'testlib.h'),
-                os.path.join(domjudge, 'output_validators', 'testlib.h'))
+                os.path.join(validator_dir, 'testlib.h'))
         shutil.copyfile(
                 problem['checker']['source'],
-                os.path.join(domjudge, 'output_validators', 'checker.cpp'))
+                os.path.join(validator_dir, 'checker.cpp'))
 
     # Solutions
     for solution in problem['solutions']:
