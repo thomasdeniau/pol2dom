@@ -85,12 +85,88 @@ def write_input_validator(source, domjudge):
         script.chmod(0o755)
 
 
-# Copies the standalone statement as problem.en.tex, with the images and
-# samples it references into the problem_statement directory, so that it
-# compiles there.
+# problemtools renders problem.en.tex by \input-ing it into its own document,
+# so it has to be a fragment, not a standalone document. problemtools lets a
+# problemset.cls in the parent directory of the problem replace its own class,
+# so we put the standalone statement's preamble there and keep only the body
+# (what follows \begin{document}) in problem.en.tex. problemtools then renders
+# the same document as the standalone statement.
+PROBLEMSET_CLS_HEADER = r'''\NeedsTeXFormat{LaTeX2e}
+\ProvidesClass{problemset}[2026/12/18 pol2dom statement class for problemtools]
+%% Replaces problemtools' own problemset.cls: problemtools picks up a
+%% problemset.cls in the parent directory of the problem. It carries the
+%% preamble pol2dom puts in every standalone statement, so that problem.en.tex
+%% only holds the body and problemtools renders the same document as pol2dom.
+\DeclareOption{plainproblems}{}
+\DeclareOption{noautoincludesamples}{}
+\ProcessOptions\relax
+\LoadClass[%s]{article}
+\RequirePackage{import}
+\RequirePackage{listings}
+\makeatletter
+%% --- interface expected by problemtools' template.tex ---
+\newcommand*{\problemlanguage}[1]{}
+\newcommand*{\statementdirectory}[1]{\def\@statementdirectory{#1}}
+\newcommand*{\statementfilename}[1]{\def\@statementfilename{#1}}
+\newcommand*{\problemparentpath}[1]{\def\@problempath##1{#1/##1}}
+\newcommand{\includeproblem}[1]{\import{\@problempath{#1}/\@statementdirectory/}{\@statementfilename}}
+\newcommand{\includesample}[1]{}
+\@ifundefined{ifplastex}{\newif\ifplastex}{}
+\ifplastex
+%% plasTeX (problem2html) cannot process the preamble below (expl3, pdfpages,
+%% tikz, ...), so give it just enough for the macros used by the statement body.
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\newcommand\problemlabel{}
+\newcommand\problemcolor{000000}
+\newcommand\problemcolorname{}
+\newcommand\problemtitle{}
+\newcommand\timelimit{}
+\newcommand\memorylimit{}
+\newcommand\problemauthor{}
+\newcommand\problempreparation{}
+%% problemtools defines its own \problemheader for plasTeX, which takes
+%% arguments, so override it with \def (\renewcommand does not replace it).
+\def\problemheader{\section*{\problemlabel: \problemtitle}%%
+  \par Time limit: \timelimit{} s. Memory limit: \memorylimit{} MB.\par}
+\def\pagestyle#1{}
+\newcommand\sample[1]{\sampletable{Sample Input}{#1.in}{Sample Output}{#1.out}}
+\else
+%% --- pol2dom preamble, unchanged below ---
+'''
+
+
+# Splits a standalone statement into the text of a problemset.cls and the
+# body of the statement.
+def split_standalone_statement(tex):
+    begin, end = '\\begin{document}', '\\end{document}'
+    start, stop = tex.index(begin), tex.rindex(end)
+    preamble, body = tex[:start], tex[start + len(begin):stop]
+    match = re.match(r'\\documentclass\[([^\]]*)\]\{article\}\n', preamble)
+    if not match:
+        raise ValueError('Statement does not start with \\documentclass[...]{article}')
+    cls = (PROBLEMSET_CLS_HEADER % match.group(1)
+           + preamble[match.end():].replace('\\usepackage', '\\RequirePackage')
+             .replace('\\ifx\\ifplastex\\undefined\\newif\\ifplastex\\fi\n', '')
+             # plasTeX counts any \if... macro as a conditional while skipping the
+             # branch above, so hide \ifthenelse (a macro) from that scan.
+             .replace('\\ifthenelse', '\\csname ifthenelse\\endcsname')
+           + '\\fi\n')
+    return cls, body.strip('\n') + '\n'
+
+
+# Writes the statement as problem.en.tex (body only) and, next to the problem,
+# the problemset.cls it needs, together with the images and samples it
+# references into the problem_statement directory, so that it compiles there.
 def copy_statement_source(problem, tex_dir, statement_dir):
     statement = os.path.join(tex_dir, problem['name'] + '-statement.tex')
-    shutil.copyfile(statement, os.path.join(statement_dir, 'problem.en.tex'))
+    with open(statement, encoding='utf-8') as f:
+        cls, body = split_standalone_statement(f.read())
+    pathlib.Path(statement_dir, 'problem.en.tex').write_text(body, encoding='utf-8')
+    problem_dir = os.path.dirname(os.path.abspath(statement_dir))
+    pathlib.Path(problem_dir).parent.joinpath('problemset.cls').write_text(cls, encoding='utf-8')
     with open(statement, encoding='utf-8') as f:
         tex = f.read()
     for image in sorted(set(re.findall(r'images/[^}\s]+', tex))):
